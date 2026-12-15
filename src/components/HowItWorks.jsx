@@ -26,7 +26,7 @@ export default function HowItWorks() {
   return (
     <section
       id="como-funciona"
-      className="py-20 lg:py-24 bg-white border-y border-[#E6E4DF]"
+      className="scroll-mt-20 py-20 lg:py-24 bg-white border-y border-[#E6E4DF]"
     >
       <div className="max-w-[1040px] mx-auto px-5 sm:px-8 grid grid-cols-1 lg:grid-cols-12 gap-12 lg:gap-16 items-start">
         <div className="lg:col-span-5">

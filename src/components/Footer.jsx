@@ -1,6 +1,7 @@
-import React from 'react';
+import React, { useRef } from 'react';
 import { Mail, MessageCircle, X } from 'lucide-react';
 import { useUIStore } from '../stores/useUIStore.js';
+import { useModalBehavior } from '../hooks/useModalBehavior.js';
 
 const LEGAL_DOCS = {
   privacidad: {
@@ -22,11 +23,14 @@ const LEGAL_DOCS = {
 };
 
 export default function Footer() {
+  const legalDialogRef = useRef(null);
   const activeDoc = useUIStore((s) =>
     s.activeModal === 'legal' ? s.activeLegalDoc : null
   );
   const openLegalModal = useUIStore((s) => s.openLegalModal);
   const closeModal = useUIStore((s) => s.closeModal);
+
+  useModalBehavior(Boolean(activeDoc), legalDialogRef);
 
   return (
     <footer className="bg-[#14151A] text-[#D4D2CC] pt-16 pb-10">
@@ -61,9 +65,9 @@ export default function Footer() {
           </div>
 
           <div className="lg:col-span-2 space-y-3">
-            <h4 className="text-[12px] font-semibold uppercase tracking-[0.06em] text-white">
+            <h2 className="text-[12px] font-semibold uppercase tracking-[0.06em] text-white">
               Producto
-            </h4>
+            </h2>
             <ul className="space-y-2 text-[13.5px] text-[#A8A6A0]">
               <li>
                 <a href="#creador" className="hover:text-white transition-colors">
@@ -89,9 +93,9 @@ export default function Footer() {
           </div>
 
           <div className="lg:col-span-3 space-y-3">
-            <h4 className="text-[12px] font-semibold uppercase tracking-[0.06em] text-white">
+            <h2 className="text-[12px] font-semibold uppercase tracking-[0.06em] text-white">
               Legal y seguridad
-            </h4>
+            </h2>
             <ul className="space-y-2 text-[13.5px] text-[#A8A6A0]">
               <li>
                 <button
@@ -133,9 +137,9 @@ export default function Footer() {
           </div>
 
           <div className="lg:col-span-3 space-y-3">
-            <h4 className="text-[12px] font-semibold uppercase tracking-[0.06em] text-white">
+            <h2 className="text-[12px] font-semibold uppercase tracking-[0.06em] text-white">
               Contacto
-            </h4>
+            </h2>
             <p className="text-[13px] text-[#A8A6A0] leading-relaxed">
               ¿Dudas para abrir tu tienda? Escríbenos directo en español:
             </p>
@@ -149,15 +153,20 @@ export default function Footer() {
                 <MessageCircle className="w-3.5 h-3.5 text-[#5CC4BF]" aria-hidden="true" />
                 <span>WhatsApp de soporte</span>
               </a>
-              <div className="flex items-center gap-2 text-[13px] text-[#A8A6A0]">
-                <Mail className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
-                <span>hola@vendefacil.online</span>
+              <div>
+                <a
+                  href="mailto:hola@vendefacil.online"
+                  className="inline-flex items-center gap-2 text-[13px] text-[#A8A6A0] hover:text-white hover:underline transition-colors rounded-sm"
+                >
+                  <Mail className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                  <span>hola@vendefacil.online</span>
+                </a>
               </div>
             </div>
           </div>
         </div>
 
-        <div className="pt-8 flex flex-col sm:flex-row items-center justify-between gap-3 text-[12.5px] text-[#9A9891]">
+        <div className="pt-8 flex flex-col sm:flex-row items-center justify-between gap-3 text-[12.5px] text-[#A8A6A0]">
           <p>© {new Date().getFullYear()} VendeFácil · México</p>
           <p>Pagos procesados directamente vía Mercado Pago.</p>
         </div>
@@ -171,7 +180,11 @@ export default function Footer() {
           className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-[#14151A]/60 backdrop-blur-sm"
         >
           <div className="absolute inset-0" onClick={closeModal} />
-          <div className="relative z-10 w-full max-w-md bg-white text-[#14151A] rounded-2xl border border-[#E6E4DF] shadow-modal p-6">
+          <div
+            ref={legalDialogRef}
+            tabIndex={-1}
+            className="relative z-10 w-full max-w-md bg-white text-[#14151A] rounded-2xl border border-[#E6E4DF] shadow-modal p-6 focus:outline-none"
+          >
             <div className="flex items-center justify-between gap-4 pb-3 border-b border-[#E6E4DF]">
               <h3 id="legal-modal-title" className="text-[18px] font-bold">
                 {activeDoc.title}
