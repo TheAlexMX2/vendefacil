@@ -16,7 +16,7 @@ export default function TrustBar() {
           const Icon = item.icon;
           return (
             <li key={item.label} className="flex items-center gap-2 text-[13.5px] font-medium text-[#14151A]">
-              <Icon className="w-[17px] h-[17px] text-[#78716C] shrink-0" strokeWidth={1.75} aria-hidden="true" />
+              <Icon className="w-[17px] h-[17px] text-[#6E6D74] shrink-0" strokeWidth={1.75} aria-hidden="true" />
               <span>{item.label}</span>
             </li>
           );

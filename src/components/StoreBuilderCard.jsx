@@ -1,6 +1,7 @@
-import React, { useRef } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { Upload, Check, X } from 'lucide-react';
 import { slugifyBrand } from '../utils/formatters.js';
+import { checkSubdomain, isBackendConfigured } from '../lib/api.js';
 import { PHOTO_PRESETS, THEME_COLORS } from '../data/presets.js';
 import { useBuilderStore } from '../stores/useBuilderStore.js';
 import { useUIStore } from '../stores/useUIStore.js';
@@ -8,8 +9,8 @@ import { useUIStore } from '../stores/useUIStore.js';
 const STEPS = [
   { id: 1, label: 'Tu marca', shortLabel: 'Marca' },
   { id: 2, label: 'Apariencia', shortLabel: 'Estilo' },
-  { id: 3, label: 'Producto', shortLabel: 'Foto' },
-  { id: 4, label: 'Publicar', shortLabel: 'Precio' },
+  { id: 3, label: 'Producto', shortLabel: 'Producto' },
+  { id: 4, label: 'Precio', shortLabel: 'Precio' },
 ];
 
 export default function StoreBuilderCard() {
@@ -19,6 +20,7 @@ export default function StoreBuilderCard() {
   const productInputRef = useRef(null);
   const priceInputRef = useRef(null);
   const colorSectionRef = useRef(null);
+  const firstSwatchRef = useRef(null);
 
   const brandName = useBuilderStore((s) => s.brandName);
   const brandLogo = useBuilderStore((s) => s.brandLogo);
@@ -43,11 +45,40 @@ export default function StoreBuilderCard() {
   const openPublishModal = useUIStore((s) => s.openPublishModal);
 
   const brandSlug = slugifyBrand(brandName);
+  const [slugStatus, setSlugStatus] = useState('available');
+
+  useEffect(() => {
+    if (!isBackendConfigured()) {
+      setSlugStatus('available');
+      return undefined;
+    }
+
+    const controller = new AbortController();
+    const timer = window.setTimeout(() => {
+      checkSubdomain(brandSlug, controller.signal)
+        .then((res) => {
+          if (res.available) setSlugStatus('available');
+          else if (res.reason === 'reserved') setSlugStatus('reserved');
+          else setSlugStatus('taken');
+        })
+        .catch(() => {
+          setSlugStatus('available');
+        });
+    }, 350);
+
+    return () => {
+      window.clearTimeout(timer);
+      controller.abort();
+    };
+  }, [brandSlug]);
 
   const handleStepClick = (stepId) => {
     setActiveStep(stepId);
     if (stepId === 1) brandInputRef.current?.focus();
-    if (stepId === 2) colorSectionRef.current?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+    if (stepId === 2) {
+      colorSectionRef.current?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+      firstSwatchRef.current?.focus();
+    }
     if (stepId === 3) productInputRef.current?.focus();
     if (stepId === 4) priceInputRef.current?.focus();
   };
@@ -63,39 +94,40 @@ export default function StoreBuilderCard() {
   return (
     <div
       id="creador"
-      className="bg-white rounded-2xl border border-[#E6E4DF] shadow-builder overflow-hidden flex flex-col sm:flex-row"
+      className="scroll-mt-20 bg-white rounded-2xl border border-[#E6E4DF] shadow-builder overflow-hidden flex flex-col sm:flex-row"
     >
-      <div
-        role="tablist"
+      <nav
         aria-label="Pasos para configurar tu tienda"
-        className="sm:w-[168px] shrink-0 bg-[#FAF9F7] sm:border-r border-b sm:border-b-0 border-[#ECEAE4] p-2 sm:py-4 sm:px-3.5 grid grid-cols-4 sm:flex sm:flex-col gap-1 sm:gap-1.5"
+        className="sm:w-[168px] shrink-0 bg-[#FAF9F7] sm:border-r border-b sm:border-b-0 border-[#ECEAE4] p-2 sm:py-4 sm:px-3.5"
       >
-        {STEPS.map((step) => {
-          const isCurrent = activeStep === step.id;
-          return (
-            <button
-              key={step.id}
-              type="button"
-              role="tab"
-              aria-selected={isCurrent}
-              onClick={() => handleStepClick(step.id)}
-              className={`flex items-center justify-center sm:justify-start gap-1.5 sm:gap-2.5 px-1.5 py-1.5 sm:px-2.5 sm:py-2 rounded-lg text-[11.5px] sm:text-[13px] transition-colors duration-200 ease-expo cursor-pointer text-left ${isCurrent
-                ? 'bg-[#EEF5F4] text-[#14151A] font-semibold'
-                : 'text-[#52525B] hover:text-[#14151A] hover:bg-[#F2F0EC] font-medium'
-                }`}
-            >
-              <span
-                className={`w-4 h-4 sm:w-5 sm:h-5 rounded-full text-[10px] sm:text-[11px] font-semibold flex items-center justify-center shrink-0 tabular-nums transition-colors duration-200 ease-expo ${isCurrent ? 'bg-[#156563] text-white' : 'bg-[#E5E3DD] text-[#52525B]'
-                  }`}
-              >
-                {step.id}
-              </span>
-              <span className="sm:hidden truncate">{step.shortLabel}</span>
-              <span className="hidden sm:inline truncate">{step.label}</span>
-            </button>
-          );
-        })}
-      </div>
+        <ol className="grid grid-cols-4 sm:flex sm:flex-col gap-1 sm:gap-1.5">
+          {STEPS.map((step) => {
+            const isCurrent = activeStep === step.id;
+            return (
+              <li key={step.id}>
+                <button
+                  type="button"
+                  aria-current={isCurrent ? 'step' : undefined}
+                  onClick={() => handleStepClick(step.id)}
+                  className={`w-full flex items-center justify-center sm:justify-start gap-1 sm:gap-2.5 px-1 py-2 sm:px-2.5 sm:py-2 rounded-lg text-[11px] sm:text-[13px] transition-colors duration-200 ease-expo cursor-pointer text-left ${isCurrent
+                    ? 'bg-[#EEF5F4] text-[#14151A] font-semibold'
+                    : 'text-[#52525B] hover:text-[#14151A] hover:bg-[#F2F0EC] font-medium'
+                    }`}
+                >
+                  <span
+                    className={`w-4 h-4 sm:w-5 sm:h-5 rounded-full text-[10px] sm:text-[11px] font-semibold flex items-center justify-center shrink-0 tabular-nums transition-colors duration-200 ease-expo ${isCurrent ? 'bg-[#156563] text-white' : 'bg-[#E5E3DD] text-[#52525B]'
+                      }`}
+                  >
+                    {step.id}
+                  </span>
+                  <span className="sm:hidden truncate">{step.shortLabel}</span>
+                  <span className="hidden sm:inline truncate">{step.label}</span>
+                </button>
+              </li>
+            );
+          })}
+        </ol>
+      </nav>
 
       <div className="flex-1 p-4 sm:px-6 sm:py-4 flex flex-col justify-between gap-2.5 sm:gap-3">
         <div>
@@ -106,18 +138,29 @@ export default function StoreBuilderCard() {
             id="brand-name-input"
             ref={brandInputRef}
             type="text"
+            maxLength={40}
             value={brandName}
             onFocus={() => setActiveStep(1)}
             onChange={(e) => setBrandName(e.target.value)}
             placeholder="Nombre de tu marca"
-            className="w-full text-[20px] font-bold tracking-[-0.015em] text-[#14151A] bg-transparent border-b border-[#D5D1C9] hover:border-[#ADA79C] focus:border-[#156563] focus:outline-none pb-0.5 transition-colors duration-200 ease-expo placeholder:text-[#9A9891]"
+            className="w-full text-[20px] font-bold tracking-[-0.015em] text-[#14151A] bg-transparent border-b border-[#D5D1C9] hover:border-[#ADA79C] focus:border-[#156563] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#156563]/25 rounded-sm pb-0.5 transition-colors duration-200 ease-expo placeholder:text-[#6E6D74]"
           />
           <div className="mt-1 flex items-center gap-1.5 text-[12px]">
             <span className="font-medium text-[#52525B] truncate">
               {brandSlug}.vendefacil.online
             </span>
-            <span className="text-[#9A9891]" aria-hidden="true">·</span>
-            <span className="font-semibold text-[#156563] shrink-0">Disponible</span>
+            <span className="text-[#6E6D74]" aria-hidden="true">·</span>
+            <span
+              className={`font-semibold shrink-0 ${
+                slugStatus === 'available' ? 'text-[#156563]' : 'text-[#B42318]'
+              }`}
+            >
+              {slugStatus === 'available'
+                ? 'Disponible'
+                : slugStatus === 'reserved'
+                  ? 'Reservado'
+                  : 'En uso'}
+            </span>
           </div>
         </div>
 
@@ -126,7 +169,11 @@ export default function StoreBuilderCard() {
             <input
               type="file"
               ref={logoInputRef}
-              onChange={(e) => e.target.files?.[0] && uploadLogoFile(e.target.files[0])}
+              onChange={(e) => {
+                const file = e.target.files?.[0];
+                if (file) uploadLogoFile(file);
+                e.target.value = '';
+              }}
               accept="image/*"
               className="hidden"
             />
@@ -149,6 +196,7 @@ export default function StoreBuilderCard() {
             ) : (
               <button
                 type="button"
+                onFocus={() => setActiveStep(2)}
                 onClick={() => logoInputRef.current?.click()}
                 className="w-[76px] h-[48px] rounded-lg border border-dashed border-[#D5D1C9] hover:border-[#156563] bg-[#FAFAF9] flex flex-col items-center justify-center text-center cursor-pointer transition-colors duration-200 ease-expo"
               >
@@ -159,37 +207,43 @@ export default function StoreBuilderCard() {
           </div>
 
           <div className="flex-1 min-w-[190px]">
-            <span className="block text-[12px] font-medium text-[#3F3F46] mb-1.5">
+            <span className="block text-[12px] font-medium text-[#3F3F46] mb-1">
               Color de tienda
             </span>
-            <div className="flex items-center gap-2">
-              {THEME_COLORS.map((col) => {
+            <div className="flex items-center gap-1 sm:gap-1.5">
+              {THEME_COLORS.map((col, idx) => {
                 const isSelected = (themeColor?.id || 'pine') === col.id;
                 return (
                   <button
                     key={col.id}
+                    ref={idx === 0 ? firstSwatchRef : undefined}
                     type="button"
+                    onFocus={() => setActiveStep(2)}
                     onClick={() => setThemeColor(col)}
                     title={col.name}
                     aria-label={`Color ${col.name}`}
                     aria-pressed={isSelected}
-                    style={{
-                      backgroundColor: col.hex,
-                      borderColor: col.borderHex || 'transparent',
-                    }}
-                    className={`w-[25px] h-[25px] rounded-full border flex items-center justify-center transition-transform duration-200 ease-expo cursor-pointer ${isSelected
-                      ? 'ring-2 ring-offset-2 ring-[#14151A] scale-105'
-                      : 'hover:scale-105'
-                      }`}
+                    className="w-8 h-8 sm:w-7 sm:h-7 rounded-full flex items-center justify-center cursor-pointer group"
                   >
-                    {isSelected && (
-                      <Check
-                        className="w-3 h-3"
-                        style={{ color: col.textHex }}
-                        strokeWidth={3}
-                        aria-hidden="true"
-                      />
-                    )}
+                    <span
+                      style={{
+                        backgroundColor: col.hex,
+                        borderColor: col.borderHex || 'transparent',
+                      }}
+                      className={`w-[25px] h-[25px] rounded-full border flex items-center justify-center transition-transform duration-200 ease-expo ${isSelected
+                        ? 'ring-2 ring-offset-2 ring-[#14151A] scale-105'
+                        : 'group-hover:scale-105'
+                        }`}
+                    >
+                      {isSelected && (
+                        <Check
+                          className="w-3 h-3"
+                          style={{ color: col.textHex }}
+                          strokeWidth={3}
+                          aria-hidden="true"
+                        />
+                      )}
+                    </span>
                   </button>
                 );
               })}
@@ -205,11 +259,12 @@ export default function StoreBuilderCard() {
             id="product-name-input"
             ref={productInputRef}
             type="text"
+            maxLength={60}
             value={productName}
             onFocus={() => setActiveStep(3)}
             onChange={(e) => setProductName(e.target.value)}
             placeholder="Ej. Café de Especialidad 500g"
-            className="w-full px-3 py-1.5 text-[13.5px] font-medium text-[#14151A] bg-white border border-[#DCD9D2] rounded-lg focus:border-[#156563] focus:outline-none focus:ring-2 focus:ring-[#156563]/15 transition-colors placeholder:text-[#9A9891]"
+            className="w-full px-3 py-1.5 text-[13.5px] font-medium text-[#14151A] bg-white border border-[#DCD9D2] rounded-lg focus:border-[#156563] focus:outline-none focus:ring-2 focus:ring-[#156563]/15 transition-colors placeholder:text-[#6E6D74]"
           />
         </div>
 
@@ -221,6 +276,7 @@ export default function StoreBuilderCard() {
             <div
               role="button"
               tabIndex={0}
+              aria-label="Subir foto del producto"
               onDragOver={(e) => {
                 e.preventDefault();
                 setIsDragging(true);
@@ -242,13 +298,18 @@ export default function StoreBuilderCard() {
               <input
                 type="file"
                 ref={fileInputRef}
-                onChange={(e) => e.target.files?.[0] && uploadProductFile(e.target.files[0])}
+                onChange={(e) => {
+                  const file = e.target.files?.[0];
+                  if (file) uploadProductFile(file);
+                  e.target.value = '';
+                }}
                 accept="image/*"
                 className="hidden"
               />
               <Upload className="w-3.5 h-3.5 text-[#52525B]" aria-hidden="true" />
               <span className="text-[11.5px] sm:text-[11px] font-medium text-[#52525B] sm:mt-0.5">
-                Arrastra tu foto
+                <span className="sm:hidden">Toca para subir tu foto</span>
+                <span className="hidden sm:inline">Arrastra o sube tu foto</span>
               </span>
             </div>
 
@@ -298,13 +359,18 @@ export default function StoreBuilderCard() {
               onFocus={() => setActiveStep(4)}
               onChange={(e) => setProductPriceFromInput(e.target.value)}
               placeholder="280"
-              maxLength={10}
-              className="w-full pl-6 pr-12 py-1.5 text-[13.5px] font-semibold text-[#14151A] tabular-nums bg-white border border-[#DCD9D2] rounded-lg focus:border-[#156563] focus:outline-none focus:ring-2 focus:ring-[#156563]/15 transition-colors"
+              maxLength={6}
+              className="w-full pl-6 pr-12 py-1.5 text-[13.5px] font-semibold text-[#14151A] tabular-nums bg-white border border-[#DCD9D2] rounded-lg focus:border-[#156563] focus:outline-none focus:ring-2 focus:ring-[#156563]/15 transition-colors placeholder:text-[#6E6D74]"
             />
             <span className="absolute right-3 text-[12px] font-medium text-[#6E6D74] pointer-events-none">
               MXN
             </span>
           </div>
+          {productPrice === 0 && (
+            <p className="mt-1 text-[11px] text-[#6E6D74]">
+              Ingresa un precio mayor a $0 MXN para activar el botón de compra.
+            </p>
+          )}
         </div>
 
         <button

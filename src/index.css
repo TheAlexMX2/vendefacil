@@ -26,6 +26,7 @@
 @layer base {
   html {
     scroll-behavior: smooth;
+    scroll-padding-top: 76px;
     background-color: var(--bg-ground);
     color: var(--ink-primary);
   }

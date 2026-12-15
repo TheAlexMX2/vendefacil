@@ -1,4 +1,10 @@
 import { create } from 'zustand';
+import {
+  isBackendConfigured,
+  loginMerchant,
+  publishStore,
+  requestPasswordResetEmail,
+} from '../lib/api.js';
 
 let toastTimeoutId = null;
 let publishCheckoutTimeoutId = null;
@@ -22,6 +28,9 @@ export const useUIStore = create((set) => ({
     isProcessing: false,
     isSuccess: false,
     copiedUrl: false,
+    errorMessage: null,
+    publishedStoreUrl: null,
+    checkoutUrl: null,
   },
 
   loginForm: {
@@ -32,6 +41,7 @@ export const useUIStore = create((set) => ({
     isLoading: false,
     isSuccess: false,
     resetSent: false,
+    errorMessage: null,
   },
 
   setMobileMenuOpen: (isOpen) => set({ mobileMenuOpen: isOpen }),
@@ -48,6 +58,9 @@ export const useUIStore = create((set) => ({
         isProcessing: false,
         isSuccess: false,
         copiedUrl: false,
+        errorMessage: null,
+        publishedStoreUrl: null,
+        checkoutUrl: null,
       },
     });
   },
@@ -62,6 +75,7 @@ export const useUIStore = create((set) => ({
         isLoading: false,
         isSuccess: false,
         resetSent: false,
+        errorMessage: null,
       },
     });
   },
@@ -91,9 +105,15 @@ export const useUIStore = create((set) => ({
     }, duration);
   },
 
+  clearToast: () => {
+    clearTimeout(toastTimeoutId);
+    set({ toastMessage: null });
+  },
+
   updatePublishForm: (patch) =>
     set((state) => ({
       publishForm: { ...state.publishForm, ...patch },
+      publishStatus: { ...state.publishStatus, errorMessage: null },
     })),
 
   toggleMagicLink: () =>
@@ -102,12 +122,62 @@ export const useUIStore = create((set) => ({
         ...state.publishForm,
         useMagicLink: !state.publishForm.useMagicLink,
       },
+      publishStatus: { ...state.publishStatus, errorMessage: null },
     })),
 
-  submitPublishCheckout: () => {
+  submitPublishCheckout: async (builderSnapshot) => {
     clearTimeout(publishCheckoutTimeoutId);
+
+    if (isBackendConfigured() && builderSnapshot) {
+      set((state) => ({
+        publishStatus: {
+          ...state.publishStatus,
+          isProcessing: true,
+          errorMessage: null,
+        },
+      }));
+
+      try {
+        const state = useUIStore.getState();
+        const { fullName, email, password, useMagicLink } = state.publishForm;
+        const res = await publishStore({
+          fullName: fullName.trim(),
+          email: email.trim(),
+          authMode: useMagicLink ? 'magic_link' : 'password',
+          ...(useMagicLink ? {} : { password }),
+          brandName: builderSnapshot.brandName,
+          slug: builderSnapshot.slug,
+          themeId: builderSnapshot.themeId || 'pine',
+          product: {
+            name: builderSnapshot.productName,
+            priceMxn: builderSnapshot.productPrice > 0 ? builderSnapshot.productPrice : 99,
+            presetId: builderSnapshot.presetId || 'preset-bag',
+          },
+        });
+
+        set((s) => ({
+          publishStatus: {
+            ...s.publishStatus,
+            isProcessing: false,
+            isSuccess: true,
+            publishedStoreUrl: res.storeUrl,
+            checkoutUrl: res.checkoutUrl,
+          },
+        }));
+      } catch (err) {
+        set((s) => ({
+          publishStatus: {
+            ...s.publishStatus,
+            isProcessing: false,
+            errorMessage: err instanceof Error ? err.message : 'No se pudo publicar la tienda.',
+          },
+        }));
+      }
+      return;
+    }
+
     set((state) => ({
-      publishStatus: { ...state.publishStatus, isProcessing: true },
+      publishStatus: { ...state.publishStatus, isProcessing: true, errorMessage: null },
     }));
     publishCheckoutTimeoutId = setTimeout(() => {
       set((state) => ({
@@ -121,7 +191,9 @@ export const useUIStore = create((set) => ({
   },
 
   copyStoreUrl: (storeUrl) => {
-    navigator.clipboard?.writeText(storeUrl);
+    if (navigator.clipboard?.writeText) {
+      Promise.resolve(navigator.clipboard.writeText(storeUrl)).catch(() => {});
+    }
     clearTimeout(copyUrlTimeoutId);
     set((state) => ({
       publishStatus: { ...state.publishStatus, copiedUrl: true },
@@ -136,18 +208,58 @@ export const useUIStore = create((set) => ({
   updateLoginForm: (patch) =>
     set((state) => ({
       loginForm: { ...state.loginForm, ...patch },
+      loginStatus: { ...state.loginStatus, errorMessage: null },
     })),
 
-  requestPasswordReset: () =>
+  requestPasswordReset: () => {
+    const email = useUIStore.getState().loginForm.email.trim();
+    if (isBackendConfigured() && email.includes('@')) {
+      requestPasswordResetEmail(email).catch(() => {});
+    }
     set((state) => ({
       loginStatus: { ...state.loginStatus, resetSent: true },
-    })),
+    }));
+  },
 
-  submitLogin: () => {
+  submitLogin: async () => {
     clearTimeout(loginTimeoutId);
     clearTimeout(loginCloseTimeoutId);
+
+    if (isBackendConfigured()) {
+      set((state) => ({
+        loginStatus: { ...state.loginStatus, isLoading: true, errorMessage: null },
+      }));
+
+      try {
+        const { email, password } = useUIStore.getState().loginForm;
+        await loginMerchant({ email: email.trim(), password });
+        set((state) => ({
+          loginStatus: {
+            ...state.loginStatus,
+            isLoading: false,
+            isSuccess: true,
+          },
+        }));
+        loginCloseTimeoutId = setTimeout(() => {
+          set((state) => ({
+            activeModal: state.activeModal === 'login' ? null : state.activeModal,
+            loginStatus: { ...state.loginStatus, isSuccess: false },
+          }));
+        }, 1400);
+      } catch (err) {
+        set((state) => ({
+          loginStatus: {
+            ...state.loginStatus,
+            isLoading: false,
+            errorMessage: err instanceof Error ? err.message : 'Correo o contraseña incorrectos.',
+          },
+        }));
+      }
+      return;
+    }
+
     set((state) => ({
-      loginStatus: { ...state.loginStatus, isLoading: true },
+      loginStatus: { ...state.loginStatus, isLoading: true, errorMessage: null },
     }));
     loginTimeoutId = setTimeout(() => {
       set((state) => ({
@@ -169,8 +281,13 @@ export const useUIStore = create((set) => ({
 
 if (typeof window !== 'undefined') {
   const handleKeyDown = (e) => {
-    if (e.key === 'Escape' && useUIStore.getState().activeModal !== null) {
-      useUIStore.getState().closeModal();
+    if (e.key === 'Escape') {
+      const state = useUIStore.getState();
+      if (state.activeModal !== null) {
+        state.closeModal();
+      } else if (state.mobileMenuOpen) {
+        state.setMobileMenuOpen(false);
+      }
     }
   };
   window.addEventListener('keydown', handleKeyDown);

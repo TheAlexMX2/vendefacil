@@ -10,7 +10,7 @@ export default function StoreExamples() {
   const loadExample = useBuilderStore((s) => s.loadExample);
 
   return (
-    <section id="ejemplos" className="py-20 lg:py-24 bg-[#F6F4F1] border-t border-[#E6E4DF]">
+    <section id="ejemplos" className="scroll-mt-20 py-20 lg:py-24 bg-[#F6F4F1] border-t border-[#E6E4DF]">
       <div className="max-w-[1040px] mx-auto px-5 sm:px-8">
         <div className="max-w-[620px]">
           <h2 className="text-[30px] sm:text-[36px] font-bold tracking-[-0.025em] leading-[1.15] text-[#14151A]">
@@ -43,7 +43,10 @@ export default function StoreExamples() {
                       {item.name}
                     </h3>
 
-                    <p className="mt-0.5 text-[12.5px] font-medium text-[#6E6D74]">
+                    <p
+                      title={`${item.category} · ${slug}.vendefacil.online`}
+                      className="mt-0.5 text-[12.5px] font-medium text-[#6E6D74] truncate"
+                    >
                       {item.category} · {slug}.vendefacil.online
                     </p>
 
@@ -59,6 +62,7 @@ export default function StoreExamples() {
 
                 <button
                   type="button"
+                  aria-pressed={isLoaded}
                   onClick={() => loadExample(item)}
                   className={`mt-4 w-full py-2.5 px-3.5 rounded-lg text-[13px] font-semibold border transition-colors duration-200 ease-expo flex items-center justify-center gap-1.5 cursor-pointer ${
                     isLoaded

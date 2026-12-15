@@ -17,7 +17,7 @@ export default function Pricing() {
   ];
 
   return (
-    <section id="precios" className="py-20 lg:py-24 bg-[#F3F1ED]">
+    <section id="precios" className="scroll-mt-20 py-20 lg:py-24 bg-[#F3F1ED]">
       <div className="max-w-[1040px] mx-auto px-5 sm:px-8">
         <div className="max-w-[580px] mb-12">
           <h2 className="text-[30px] sm:text-[36px] font-bold tracking-[-0.025em] leading-[1.15] text-[#14151A]">
@@ -71,9 +71,9 @@ export default function Pricing() {
           </div>
 
           <div className="lg:col-span-7 p-8 sm:p-10">
-            <h4 className="text-[12px] font-semibold uppercase tracking-[0.06em] text-[#6E6D74] mb-4">
+            <h3 className="text-[12px] font-semibold uppercase tracking-[0.06em] text-[#6E6D74] mb-4">
               Incluido desde el primer minuto
-            </h4>
+            </h3>
 
             <ul className="divide-y divide-[#F0EEE9]">
               {features.map((feat) => (

@@ -2,8 +2,27 @@ import { create } from 'zustand';
 import { DEFAULT_STORE } from '../data/presets.js';
 import { useUIStore } from './useUIStore.js';
 
+const MAX_IMAGE_BYTES = 5 * 1024 * 1024;
+
 let buyTimeoutId = null;
 let exampleTimeoutId = null;
+
+function readValidImageFile(file, onLoad) {
+  if (!file || !file.type.startsWith('image/') || file.size > MAX_IMAGE_BYTES) {
+    useUIStore
+      .getState()
+      .showToast('Sube una imagen JPG, PNG o WebP de hasta 5 MB.');
+    return false;
+  }
+  const reader = new FileReader();
+  reader.onload = (event) => {
+    if (event.target?.result) {
+      onLoad(event.target.result);
+    }
+  };
+  reader.readAsDataURL(file);
+  return true;
+}
 
 export const useBuilderStore = create((set) => ({
   ...DEFAULT_STORE,
@@ -32,13 +51,9 @@ export const useBuilderStore = create((set) => ({
   clearBrandLogo: () => set({ brandLogo: null }),
 
   uploadLogoFile: (file) => {
-    if (!file || !file.type.startsWith('image/')) return;
-    set({ activeStep: 2 });
-    const reader = new FileReader();
-    reader.onload = (event) => {
-      set({ brandLogo: event.target?.result || null });
-    };
-    reader.readAsDataURL(file);
+    if (readValidImageFile(file, (result) => set({ brandLogo: result }))) {
+      set({ activeStep: 2 });
+    }
   },
 
   setThemeColor: (themeColor) =>
@@ -63,15 +78,9 @@ export const useBuilderStore = create((set) => ({
   },
 
   uploadProductFile: (file) => {
-    if (!file || !file.type.startsWith('image/')) return;
-    set({ activeStep: 3 });
-    const reader = new FileReader();
-    reader.onload = (event) => {
-      if (event.target?.result) {
-        set({ productImage: event.target.result });
-      }
-    };
-    reader.readAsDataURL(file);
+    if (readValidImageFile(file, (result) => set({ productImage: result }))) {
+      set({ activeStep: 3 });
+    }
   },
 
   applyPhotoPreset: (preset) =>
@@ -84,6 +93,7 @@ export const useBuilderStore = create((set) => ({
 
   loadExample: (example) => {
     clearTimeout(exampleTimeoutId);
+    clearTimeout(buyTimeoutId);
     set({
       brandName: example.name,
       brandLogo: null,
@@ -95,6 +105,8 @@ export const useBuilderStore = create((set) => ({
       heroImage: example.heroImageUrl || example.imageUrl,
       secondaryProduct: example.secondaryProduct || null,
       quantity: 1,
+      cartCount: 0,
+      boughtSuccess: false,
       recentlyLoadedExampleId: example.id,
     });
 
